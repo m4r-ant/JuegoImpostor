@@ -72,6 +72,22 @@ io.on('connection', (socket) => {
       }
     })
 
+    socket.on('speaker-changed', (data) => {
+      console.log('[BACKEND] Received speaker-changed:', data)
+      if (data.roomId) {
+        console.log(`[BROADCAST] Emitting speaker-changed to room ${data.roomId}`)
+        io.to(data.roomId).emit('speaker-changed', data)
+      }
+    })
+
+    socket.on('description-submitted', (data) => {
+      console.log('[BACKEND] Received description-submitted:', data)
+      if (data.roomId) {
+        console.log(`[BROADCAST] Emitting description-submitted to room ${data.roomId}`)
+        io.to(data.roomId).emit('description-submitted', data)
+      }
+    })
+
     return
   }
 

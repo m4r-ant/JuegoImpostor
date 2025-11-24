@@ -7,6 +7,9 @@ import { VotingPanel } from "./voting"
 import { VotingResult } from "./voting-result"
 import { SectorAnnouncement } from "./sector"
 import { SpeakingRound } from "./speaking"
+import { ViewAllArtworks } from "./view-all-artworks"
+import { MeetingPoint } from "./meeting-point"
+import { GameWrapper } from "./game-wrapper"
 import { getRoom } from "@/lib/rooms-store"
 
 interface PageProps {
@@ -21,22 +24,38 @@ export default async function GamePage({ params }: PageProps) {
     notFound()
   }
 
+  let content
   switch (room.status) {
     case "waiting":
-      return <Lobby room={room} />
+      content = <Lobby room={room} />
+      break
     case "sector":
-      return <SectorAnnouncement room={room} />
+      content = <SectorAnnouncement room={room} />
+      break
+    case "view-all-artworks":
+      content = <ViewAllArtworks room={room} />
+      break
+    case "meeting-point":
+      content = <MeetingPoint room={room} />
+      break
     case "revealing":
-      return <ArtworkReveal room={room} />
+      content = <ArtworkReveal room={room} />
+      break
     case "round":
-      return <SpeakingRound room={room} />
+      content = <SpeakingRound room={room} />
+      break
     case "voting":
-      return <VotingPanel room={room} />
+      content = <VotingPanel room={room} />
+      break
     case "voting-result":
-      return <VotingResult room={room} />
+      content = <VotingResult room={room} />
+      break
     case "finished":
-      return <GameResults room={room} />
+      content = <GameResults room={room} />
+      break
     default:
-      return <Lobby room={room} />
+      content = <Lobby room={room} />
   }
+
+  return <GameWrapper roomId={room.id}>{content}</GameWrapper>
 }

@@ -33,9 +33,10 @@ export function VotingPanel({ room }: Props) {
 
     const handlePhaseChanged = (data: any) => {
       console.log("[VotingPanel] phase-changed event:", data)
-      if (data?.phase === "sector" || data?.phase === "finished") {
+      // Refresh for any phase change
+      setTimeout(() => {
         router.refresh()
-      }
+      }, 500)
     }
 
     on("voting-complete", handleVotingComplete)
@@ -73,8 +74,8 @@ export function VotingPanel({ room }: Props) {
 
   const maxVotes = Math.max(...Object.values(votes), 0)
 
-  // Filter out current player
-  const otherPlayers = room.players.filter((p) => p.id !== playerId)
+  // Filter out current player and only show ALIVE players
+  const otherPlayers = room.players.filter((p) => p.id !== playerId && p.isAlive)
 
   return (
     <main className="min-h-screen bg-gradient-to-br from-black via-gray-900 to-black p-4">
@@ -91,7 +92,7 @@ export function VotingPanel({ room }: Props) {
         <div className="bg-gray-800 rounded-lg p-4 border border-gray-700">
           <p className="text-gray-400 text-sm">Votos recibidos</p>
           <p className="text-2xl font-bold text-red-500">
-            {Object.values(votes).reduce((a, b) => a + b, 0)}/{room.players.length}
+            {Object.values(votes).reduce((a, b) => a + b, 0)}/{room.players.filter(p => p.isAlive).length}
           </p>
         </div>
 

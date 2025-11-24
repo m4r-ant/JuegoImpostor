@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
+import { useWebsocket } from "@/hooks/use-websocket"
 import type { Room } from "@/lib/types"
 
 interface Props {
@@ -11,10 +12,26 @@ interface Props {
 export function VotingResult({ room }: Props) {
   const router = useRouter()
   const [countdown, setCountdown] = useState(3)
+  const playerId = typeof window !== "undefined" ? localStorage.getItem("playerId") || undefined : undefined
+  const { on, off } = useWebsocket(room.id, playerId || undefined)
 
   const votedOutId = room.currentGame?.votedOutId
   const votedOutPlayer = room.players.find((p) => p.id === votedOutId)
   const wasImpostor = room.currentGame?.impostorIds.includes(votedOutId || "") || false
+
+  // Listen for phase changes
+  useEffect(() => {
+    const handlePhaseChanged = (data: any) => {
+      console.log("[VotingResult] phase-changed event:", data)
+      router.refresh()
+    }
+
+    on("phase-changed", handlePhaseChanged)
+
+    return () => {
+      off("phase-changed")
+    }
+  }, [on, off, router])
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -24,12 +41,14 @@ export function VotingResult({ room }: Props) {
           // Determine next phase and update
           const updateAndRefresh = async () => {
             try {
-              let nextPhase = "revealing"
+              let nextPhase: string
               
+              // If game is finished, go to results
               if (room.status === "finished" || room.currentGame?.result) {
                 nextPhase = "finished"
               } else {
-                nextPhase = "revealing"
+                // Continue to next round - start from view-all-artworks again
+                nextPhase = "view-all-artworks"
               }
 
               await fetch(`/api/rooms/${room.code}/phase`, {
@@ -53,7 +72,7 @@ export function VotingResult({ room }: Props) {
     }, 1000)
 
     return () => clearInterval(timer)
-  }, [router, room.code])
+  }, [router, room.code, room.status, room.currentGame?.result])
 
   return (
     <main className="min-h-screen bg-gradient-to-br from-black via-gray-900 to-black flex items-center justify-center p-4">
@@ -77,14 +96,25 @@ export function VotingResult({ room }: Props) {
           <div className="text-5xl font-bold text-lime-400">{countdown}s</div>
         </div>
 
-        {room.status === "finished" ? (
+        {room.status === "finished" || room.currentGame?.result ? (
           <div className="p-4 bg-red-900 bg-opacity-30 border border-red-700 rounded-lg text-red-300">
-            <p className="font-bold">¡Juego Finalizado!</p>
-            <p className="text-sm mt-2">{room.currentGame?.result === "impostors_escaped" ? "Los impostores ganan" : "Los inocentes ganan"}</p>
+            <p className="font-bold text-lg">¡Juego Finalizado!</p>
+            <p className="text-sm mt-2">
+              {room.currentGame?.result === "impostors_escaped" 
+                ? "🎭 Los impostores ganan" 
+                : "😇 Los inocentes ganan"}
+            </p>
+            <p className="text-xs mt-2 text-gray-400">
+              Redirigiendo a resultados...
+            </p>
           </div>
         ) : (
           <div className="p-4 bg-blue-900 bg-opacity-30 border border-blue-700 rounded-lg text-blue-300">
-            <p className="text-sm">Siguiente ronda: {room.currentGame?.round || 0}</p>
+            <p className="text-sm font-bold">El juego continúa</p>
+            <p className="text-xs mt-1">Ronda {room.currentGame?.round || 0}</p>
+            <p className="text-xs mt-1 text-gray-400">
+              {room.players.filter(p => p.isAlive).length} jugadores restantes
+            </p>
           </div>
         )}
       </div>

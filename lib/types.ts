@@ -1,6 +1,6 @@
 // Types and interfaces for the game
 export type PlayerRole = "impostor" | "innocent"
-export type GameStatus = "waiting" | "sector" | "revealing" | "round" | "voting" | "voting-result" | "finished"
+export type GameStatus = "waiting" | "sector" | "view-all-artworks" | "meeting-point" | "revealing" | "round" | "voting" | "voting-result" | "finished"
 export type GameResult = "impostors_caught" | "impostors_escaped" | "tie"
 
 export interface Player {
@@ -10,6 +10,8 @@ export interface Player {
   isAlive: boolean
   points: number
   socketId?: string
+  artworkName?: string // Nombre de la obra asignada (solo para inocentes)
+  artworkImageUrl?: string // URL de la imagen del nombre de la obra
 }
 
 export interface Room {

@@ -13,10 +13,31 @@ export function assignRoles(players: Player[]): Player[] {
   const impostorCount = calculateImpostorCount(players.length)
   const shuffled = [...players].sort(() => Math.random() - 0.5)
 
-  return shuffled.map((player, index) => ({
-    ...player,
-    role: index < impostorCount ? "impostor" : "innocent",
-  }))
+  // Generar lista de números de obras disponibles (1-20)
+  const availableArtworks = Array.from({ length: 20 }, (_, i) => i + 1)
+  // Mezclar para asignar aleatoriamente
+  const shuffledArtworks = [...availableArtworks].sort(() => Math.random() - 0.5)
+  let artworkIndex = 0
+
+  return shuffled.map((player, index) => {
+    const isImpostor = index < impostorCount
+    if (isImpostor) {
+      return {
+        ...player,
+        role: "impostor" as const,
+      }
+    } else {
+      // Asignar obra aleatoria a inocente
+      const artworkNumber = shuffledArtworks[artworkIndex % shuffledArtworks.length]
+      artworkIndex++
+      return {
+        ...player,
+        role: "innocent" as const,
+        artworkName: `Obra ${artworkNumber}`, // Nombre descriptivo
+        artworkImageUrl: `/${artworkNumber}id.jpg`, // URL de la imagen con el nombre
+      }
+    }
+  })
 }
 
 export function getRandomSector(): number {
@@ -32,15 +53,7 @@ export function determineWinner(
   const aliveImpostors = alivePlayers.filter((p) => impostorIds.includes(p.id))
   const aliveInnocents = alivePlayers.filter((p) => !impostorIds.includes(p.id))
 
-  // If impostors == innocents, impostors win
-  if (aliveImpostors.length >= aliveInnocents.length && aliveInnocents.length > 0) {
-    return {
-      winner: "impostors",
-      message: `Los impostores ganan. ${aliveImpostors.length} impostores vs ${aliveInnocents.length} inocentes.`,
-    }
-  }
-
-  // If all impostors are eliminated, innocents win
+  // Si no hay impostores vivos, los inocentes ganan
   if (aliveImpostors.length === 0) {
     return {
       winner: "innocents",
@@ -48,7 +61,7 @@ export function determineWinner(
     }
   }
 
-  // If there are no innocents, impostors win
+  // Si no hay inocentes vivos, los impostores ganan
   if (aliveInnocents.length === 0) {
     return {
       winner: "impostors",
@@ -56,10 +69,19 @@ export function determineWinner(
     }
   }
 
-  // Game continues
+  // Si los impostores son iguales o más que los inocentes, los impostores ganan
+  // (esto significa que los impostores pueden ganar fácilmente)
+  if (aliveImpostors.length >= aliveInnocents.length) {
+    return {
+      winner: "impostors",
+      message: `Los impostores ganan. ${aliveImpostors.length} impostores vs ${aliveInnocents.length} inocentes.`,
+    }
+  }
+
+  // Si quedan más inocentes que impostores, el juego continúa
   return {
     winner: "tie",
-    message: "El juego continúa.",
+    message: `El juego continúa. ${aliveInnocents.length} inocentes vs ${aliveImpostors.length} impostores.`,
   }
 }
 
@@ -68,11 +90,14 @@ export function generateRoomCode(): string {
 }
 
 export function generateSpeakingOrder(players: Player[], impostorIds: string[]): string[] {
-  // Separate innocents and impostors
-  const innocents = players
+  // Filter only ALIVE players
+  const alivePlayers = players.filter((p) => p.isAlive)
+  
+  // Separate innocents and impostors (only alive)
+  const innocents = alivePlayers
     .filter((p) => !impostorIds.includes(p.id))
     .map((p) => p.id)
-  const impostors = players
+  const impostors = alivePlayers
     .filter((p) => impostorIds.includes(p.id))
     .map((p) => p.id)
 

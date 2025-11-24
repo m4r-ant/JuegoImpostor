@@ -31,8 +31,9 @@ export async function POST(request: Request, { params }: { params: { code: strin
       room.currentGame.readyPlayers.push(playerId)
     }
 
-    // Check if all players are ready
-    const allReady = room.currentGame.readyPlayers.length === room.players.length
+    // Check if all ALIVE players are ready
+    const alivePlayers = room.players.filter((p) => p.isAlive)
+    const allReady = room.currentGame.readyPlayers.length === alivePlayers.length
 
     if (allReady) {
       // Generate speaking order for this round

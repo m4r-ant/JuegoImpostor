@@ -27,9 +27,10 @@ export async function POST(request: Request, { params }: { params: { code: strin
     room.updatedAt = new Date()
     saveRoom(room)
 
-    // Check if all players have voted
+    // Check if all ALIVE players have voted
+    const alivePlayers = room.players.filter((p) => p.isAlive)
     const totalVotes = Object.keys(room.currentGame.votes).length
-    const allVoted = totalVotes === room.players.length
+    const allVoted = totalVotes === alivePlayers.length
 
     if (allVoted) {
       // Calculate who got the most votes
@@ -54,27 +55,35 @@ export async function POST(request: Request, { params }: { params: { code: strin
           room.currentGame.impostorIds = room.currentGame.impostorIds.filter((id) => id !== votedOutId)
         }
 
-        // Get alive players only
-        const alivePlayers = room.players.filter((p) => p.isAlive)
+        // Get alive players only (already calculated above)
 
         // Check win conditions
         const result = determineWinner(room.currentGame.impostorIds, alivePlayers, votedOutId)
 
-        // Always show voting result screen
+        // Always show voting result screen first
         room.status = "voting-result"
         room.currentGame.status = "voting-result"
 
         if (result.winner === "impostors") {
           // Game finished - impostors win
           room.currentGame.result = "impostors_escaped"
+          room.status = "finished"
+          room.currentGame.status = "finished"
         } else if (result.winner === "innocents") {
           // Game finished - innocents win
           room.currentGame.result = "impostors_caught"
+          room.status = "finished"
+          room.currentGame.status = "finished"
         } else {
-          // Continue to next round (same room, same sector)
+          // Continue to next round - reset game state for next round
           room.currentGame.round += 1
           room.currentGame.votes = {} // Reset votes
           room.currentGame.readyPlayers = [] // Reset ready players
+          room.currentGame.votedOutId = undefined // Reset voted out
+          room.currentGame.descriptions = {} // Reset descriptions
+          room.currentGame.speakingOrder = undefined // Will be regenerated
+          room.currentGame.currentSpeakerIndex = undefined // Will be reset
+          // Keep same sector and artwork for next round
         }
       }
 
@@ -85,19 +94,15 @@ export async function POST(request: Request, { params }: { params: { code: strin
           roomId: room.id,
           votedOutId,
           votes: voteCounts,
+          result: result.winner,
+          gameFinished: room.status === "finished",
         })
 
-        if (room.status === "finished") {
-          emitToSocket("phase-changed", {
-            roomId: room.id,
-            phase: "finished",
-          })
-        } else if (room.status === "sector") {
-          emitToSocket("phase-changed", {
-            roomId: room.id,
-            phase: "sector",
-          })
-        }
+        emitToSocket("phase-changed", {
+          roomId: room.id,
+          phase: room.status,
+          result: room.currentGame?.result,
+        })
       } catch (err) {
         console.error("Failed to emit events", err)
       }

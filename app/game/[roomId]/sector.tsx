@@ -20,14 +20,17 @@ export function SectorAnnouncement({ room }: Props) {
   useEffect(() => {
     const handleGameStarted = () => {
       console.log("[SectorAnnouncement] game-started event")
-      router.refresh()
+      setTimeout(() => {
+        router.refresh()
+      }, 500)
     }
 
     const handlePhaseChanged = (data: any) => {
       console.log("[SectorAnnouncement] phase-changed event:", data)
-      if (data?.phase === "revealing") {
+      // Refresh for any phase change, not just revealing
+      setTimeout(() => {
         router.refresh()
-      }
+      }, 500)
     }
 
     on("game-started", handleGameStarted)
@@ -48,11 +51,11 @@ export function SectorAnnouncement({ room }: Props) {
         setTimeLeft((prev) => {
           if (prev <= 1) {
             clearInterval(timer)
-            // Call endpoint to change phase to "revealing"
+            // Call endpoint to change phase to "view-all-artworks"
             fetch(`/api/rooms/${room.code}/phase`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ nextPhase: "revealing" })
+              body: JSON.stringify({ nextPhase: "view-all-artworks" })
             })
               .then(() => {
                 console.log("[SectorAnnouncement] Changed phase to revealing")
@@ -81,19 +84,22 @@ export function SectorAnnouncement({ room }: Props) {
         <div className="space-y-4">
           <p className="text-gray-400 text-lg">La obra está en:</p>
           <div className="bg-gradient-to-b from-lime-400 to-lime-500 rounded-lg p-12">
-            <h1 className="text-7xl font-bold text-black" style={{ fontFamily: "monospace" }}>
-              SALA {sector}
+            <h1 className="text-6xl font-bold text-black" style={{ fontFamily: "monospace" }}>
+              SALA 1
             </h1>
+            <h2 className="text-5xl font-bold text-black mt-2" style={{ fontFamily: "monospace" }}>
+              SECCIÓN {sector}
+            </h2>
           </div>
         </div>
 
         <div className="space-y-2">
-          <p className="text-gray-300 text-sm">Todos a la sala {sector}!</p>
+          <p className="text-gray-300 text-sm">Todos a la Sala 1 Sección {sector}!</p>
           <p className="text-gray-500 text-xs">Comenzando en {timeLeft}s...</p>
         </div>
 
         <div className="bg-gray-800 rounded-lg p-4 border border-gray-700">
-          <p className="text-gray-400 text-xs">Los inocentes verán la obra durante 5 segundos</p>
+          <p className="text-gray-400 text-xs">Los inocentes verán su obra asignada después</p>
         </div>
       </div>
     </main>

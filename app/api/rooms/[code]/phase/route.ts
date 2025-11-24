@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { getRoom, saveRoom } from "@/lib/rooms-store"
+import { generateSpeakingOrder } from "@/lib/game-logic"
 import { emitToSocket } from "@/lib/server-socket-client"
 
 export async function POST(request: Request, { params }: { params: { code: string } }) {
@@ -24,12 +25,24 @@ export async function POST(request: Request, { params }: { params: { code: strin
     // Update room status
     room.status = nextPhase
     room.currentGame.status = nextPhase
+
+    // If moving to round phase and speaking order doesn't exist, generate it
+    if (nextPhase === "round" && !room.currentGame.speakingOrder) {
+      const alivePlayers = room.players.filter((p) => p.isAlive)
+      room.currentGame.speakingOrder = generateSpeakingOrder(alivePlayers, room.currentGame.impostorIds)
+      room.currentGame.currentSpeakerIndex = 0
+    }
+
     room.updatedAt = new Date()
 
     saveRoom(room)
 
     try {
-      emitToSocket("phase-changed", { roomId: room.id, phase: nextPhase })
+      emitToSocket("phase-changed", { 
+        roomId: room.id, 
+        phase: nextPhase,
+        speakingOrder: room.currentGame.speakingOrder,
+      })
     } catch (err) {
       console.error("Failed to emit phase-changed", err)
     }
