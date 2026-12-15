@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import { getRoom, saveRoom } from "@/lib/rooms-store"
 import { emitToSocket } from "@/lib/server-socket-client"
 
-export async function POST(request: Request, { params }: { params: { code: string } }) {
+export async function POST(request: Request, { params }: { params: Promise<{ code: string }> }) {
   try {
     const code = (await params).code
     const { speakerIndex } = await request.json()

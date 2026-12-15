@@ -4,7 +4,7 @@ import { assignRoles, getRandomSector } from "@/lib/game-logic"
 import type { Game, Artwork } from "@/lib/types"
 import { emitToSocket } from "@/lib/server-socket-client"
 
-export async function POST(_request: Request, { params }: { params: { code: string } }) {
+export async function POST(_request: Request, { params }: { params: Promise<{ code: string }> }) {
   const code = (await params).code
   const room = getRoom(code)
 
@@ -14,6 +14,10 @@ export async function POST(_request: Request, { params }: { params: { code: stri
 
   if (room.status !== "waiting") {
     return NextResponse.json({ error: "Game already started" }, { status: 409 })
+  }
+
+  if (room.players.length < 3) {
+    return NextResponse.json({ error: "Se necesitan al menos tres jugadores." }, { status: 409 })
   }
 
   // Assign roles to players

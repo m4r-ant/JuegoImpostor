@@ -9,14 +9,25 @@ export function calculateImpostorCount(playerCount: number): number {
   return Math.floor(playerCount / 3)
 }
 
+function shuffle<T>(items: readonly T[]): T[] {
+  const copy = [...items]
+  for (let index = copy.length - 1; index > 0; index--) {
+    const other = Math.floor(Math.random() * (index + 1))
+    const current = copy[index]
+    copy[index] = copy[other]
+    copy[other] = current
+  }
+  return copy
+}
+
 export function assignRoles(players: Player[]): Player[] {
   const impostorCount = calculateImpostorCount(players.length)
-  const shuffled = [...players].sort(() => Math.random() - 0.5)
+  const shuffled = shuffle(players)
 
   // Generar lista de números de obras disponibles (1-20)
   const availableArtworks = Array.from({ length: 20 }, (_, i) => i + 1)
   // Mezclar para asignar aleatoriamente
-  const shuffledArtworks = [...availableArtworks].sort(() => Math.random() - 0.5)
+  const shuffledArtworks = shuffle(availableArtworks)
   let artworkIndex = 0
 
   return shuffled.map((player, index) => {
@@ -89,21 +100,6 @@ export function generateRoomCode(): string {
   return Math.random().toString(36).substring(2, 8).toUpperCase()
 }
 
-export function generateSpeakingOrder(players: Player[], impostorIds: string[]): string[] {
-  // Filter only ALIVE players
-  const alivePlayers = players.filter((p) => p.isAlive)
-  
-  // Separate innocents and impostors (only alive)
-  const innocents = alivePlayers
-    .filter((p) => !impostorIds.includes(p.id))
-    .map((p) => p.id)
-  const impostors = alivePlayers
-    .filter((p) => impostorIds.includes(p.id))
-    .map((p) => p.id)
-
-  // Shuffle innocents
-  const shuffledInnocents = [...innocents].sort(() => Math.random() - 0.5)
-  
-  // Impostors go last
-  return [...shuffledInnocents, ...impostors]
+export function generateSpeakingOrder(players: Player[]): string[] {
+  return shuffle(players.filter((player) => player.isAlive)).map((player) => player.id)
 }

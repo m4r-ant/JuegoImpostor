@@ -3,7 +3,7 @@ import { getRoom, saveRoom } from "@/lib/rooms-store"
 import { generateSpeakingOrder } from "@/lib/game-logic"
 import { emitToSocket } from "@/lib/server-socket-client"
 
-export async function POST(request: Request, { params }: { params: { code: string } }) {
+export async function POST(request: Request, { params }: { params: Promise<{ code: string }> }) {
   try {
     const code = (await params).code
     const { nextPhase } = await request.json()
@@ -29,7 +29,7 @@ export async function POST(request: Request, { params }: { params: { code: strin
     // If moving to round phase and speaking order doesn't exist, generate it
     if (nextPhase === "round" && !room.currentGame.speakingOrder) {
       const alivePlayers = room.players.filter((p) => p.isAlive)
-      room.currentGame.speakingOrder = generateSpeakingOrder(alivePlayers, room.currentGame.impostorIds)
+      room.currentGame.speakingOrder = generateSpeakingOrder(alivePlayers)
       room.currentGame.currentSpeakerIndex = 0
     }
 

@@ -3,114 +3,68 @@ import { getRoom, saveRoom } from "@/lib/rooms-store"
 import { emitToSocket } from "@/lib/server-socket-client"
 import { determineWinner } from "@/lib/game-logic"
 
-export async function POST(request: Request, { params }: { params: { code: string } }) {
-  try {
-    const code = (await params).code
-    const { playerId, votedForId } = await request.json()
+export async function POST(request: Request, { params }: { params: Promise<{ code: string }> }) {
+  const { code } = await params
+  const body = await request.json().catch(() => null)
+  const { playerId, votedForId } = body ?? {}
+  const room = getRoom(code)
+  if (!room) return NextResponse.json({ error: "Sala no encontrada." }, { status: 404 })
 
-    if (!playerId || !votedForId) {
-      return NextResponse.json({ error: "playerId and votedForId are required" }, { status: 400 })
-    }
-
-    const room = getRoom(code)
-
-    if (!room) {
-      return NextResponse.json({ error: "Room not found" }, { status: 404 })
-    }
-
-    if (!room.currentGame) {
-      return NextResponse.json({ error: "Game not started" }, { status: 409 })
-    }
-
-    // Record the vote
-    room.currentGame.votes[playerId] = votedForId
-    room.updatedAt = new Date()
-    saveRoom(room)
-
-    // Check if all ALIVE players have voted
-    const alivePlayers = room.players.filter((p) => p.isAlive)
-    const totalVotes = Object.keys(room.currentGame.votes).length
-    const allVoted = totalVotes === alivePlayers.length
-
-    if (allVoted) {
-      // Calculate who got the most votes
-      const voteCounts: Record<string, number> = {}
-      Object.values(room.currentGame.votes).forEach((votedId) => {
-        voteCounts[votedId] = (voteCounts[votedId] || 0) + 1
-      })
-
-      const votedOutId = Object.entries(voteCounts).sort(([, a], [, b]) => b - a)[0]?.[0]
-
-      if (votedOutId) {
-        room.currentGame.votedOutId = votedOutId
-
-        // Mark player as not alive
-        const votedPlayer = room.players.find((p) => p.id === votedOutId)
-        if (votedPlayer) {
-          votedPlayer.isAlive = false
-        }
-
-        // Remove from impostors list if they were an impostor
-        if (room.currentGame.impostorIds.includes(votedOutId)) {
-          room.currentGame.impostorIds = room.currentGame.impostorIds.filter((id) => id !== votedOutId)
-        }
-
-        // Get alive players only (already calculated above)
-
-        // Check win conditions
-        const result = determineWinner(room.currentGame.impostorIds, alivePlayers, votedOutId)
-
-        // Always show voting result screen first
-        room.status = "voting-result"
-        room.currentGame.status = "voting-result"
-
-        if (result.winner === "impostors") {
-          // Game finished - impostors win
-          room.currentGame.result = "impostors_escaped"
-          room.status = "finished"
-          room.currentGame.status = "finished"
-        } else if (result.winner === "innocents") {
-          // Game finished - innocents win
-          room.currentGame.result = "impostors_caught"
-          room.status = "finished"
-          room.currentGame.status = "finished"
-        } else {
-          // Continue to next round - reset game state for next round
-          room.currentGame.round += 1
-          room.currentGame.votes = {} // Reset votes
-          room.currentGame.readyPlayers = [] // Reset ready players
-          room.currentGame.votedOutId = undefined // Reset voted out
-          room.currentGame.descriptions = {} // Reset descriptions
-          room.currentGame.speakingOrder = undefined // Will be regenerated
-          room.currentGame.currentSpeakerIndex = undefined // Will be reset
-          // Keep same sector and artwork for next round
-        }
-      }
-
-      saveRoom(room)
-
-      try {
-        emitToSocket("voting-complete", {
-          roomId: room.id,
-          votedOutId,
-          votes: voteCounts,
-          result: result.winner,
-          gameFinished: room.status === "finished",
-        })
-
-        emitToSocket("phase-changed", {
-          roomId: room.id,
-          phase: room.status,
-          result: room.currentGame?.result,
-        })
-      } catch (err) {
-        console.error("Failed to emit events", err)
-      }
-    }
-
-    return NextResponse.json({ allVoted, totalVotes })
-  } catch (error) {
-    console.error("Error recording vote:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+  const game = room.currentGame
+  if (!game || room.status !== "voting") {
+    return NextResponse.json({ error: "La votación no está abierta." }, { status: 409 })
   }
+
+  const alive = room.players.filter((player) => player.isAlive)
+  const aliveIds = new Set(alive.map((player) => player.id))
+  if (!aliveIds.has(playerId) || !aliveIds.has(votedForId) || playerId === votedForId) {
+    return NextResponse.json({ error: "Elige a otro participante activo." }, { status: 400 })
+  }
+  if (Object.hasOwn(game.votes, playerId)) {
+    return NextResponse.json({ error: "Ya registraste tu voto." }, { status: 409 })
+  }
+
+  game.votes[playerId] = votedForId
+  const totalVotes = Object.keys(game.votes).length
+  const allVoted = totalVotes === alive.length
+  room.updatedAt = new Date()
+
+  if (allVoted) {
+    const voteCounts: Record<string, number> = {}
+    for (const id of Object.values(game.votes)) {
+      voteCounts[id] = (voteCounts[id] ?? 0) + 1
+    }
+    const highest = Math.max(...Object.values(voteCounts))
+    const tied = Object.keys(voteCounts).filter((id) => voteCounts[id] === highest)
+    const eliminated = tied.length === 1 ? alive.find((player) => player.id === tied[0]) : undefined
+    game.votedOutId = eliminated?.id
+    if (eliminated) eliminated.isAlive = false
+
+    const activePlayers = alive.filter((player) => player.isAlive)
+    const { winner } = determineWinner(game.impostorIds, activePlayers)
+    room.status = game.status = winner === "tie" ? "voting-result" : "finished"
+
+    if (winner === "tie") {
+      game.round += 1
+      game.votes = {}
+      game.readyPlayers = []
+      game.descriptions = {}
+      game.speakingOrder = undefined
+      game.currentSpeakerIndex = undefined
+    } else {
+      game.result = winner === "innocents" ? "impostors_caught" : "impostors_escaped"
+    }
+
+    emitToSocket("voting-complete", {
+      roomId: room.id,
+      votedOutId: game.votedOutId,
+      votes: voteCounts,
+      result: winner,
+      gameFinished: room.status === "finished",
+    })
+    emitToSocket("phase-changed", { roomId: room.id, phase: room.status, result: game.result })
+  }
+
+  saveRoom(room)
+  return NextResponse.json({ allVoted, totalVotes })
 }
