@@ -1,19 +1,21 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { generateRoomCode } from "@/lib/game-logic"
-import { listRooms, saveRoom } from "@/lib/rooms-store"
+import { getRoom, listRooms, saveRoom } from "@/lib/rooms-store"
 import type { Room } from "@/lib/types"
 import { emitToSocket } from "@/lib/server-socket-client"
 
 export async function POST(request: NextRequest) {
   try {
-    const { username } = await request.json()
+    const body = await request.json().catch(() => null)
+    const username = typeof body?.username === "string" ? body.username.trim() : ""
 
     if (!username || username.length > 20) {
       return NextResponse.json({ error: "Invalid username" }, { status: 400 })
     }
 
     const roomId = crypto.randomUUID()
-    const code = generateRoomCode()
+    let code = generateRoomCode()
+    while (getRoom(code)) code = generateRoomCode()
 
     const playerId = crypto.randomUUID()
 

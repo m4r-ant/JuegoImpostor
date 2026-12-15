@@ -50,7 +50,7 @@ export interface Game {
   votedOutId?: string
   result?: GameResult
   readyPlayers?: string[] // Players who clicked "Listo"
-  // Speaking order for this round (randomized, impostors at end)
+  // Speaking order for this round (randomized for all active players)
   speakingOrder?: string[]
   currentSpeakerIndex?: number
   createdAt: Date

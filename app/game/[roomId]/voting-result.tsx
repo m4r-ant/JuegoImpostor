@@ -80,7 +80,7 @@ export function VotingResult({ room }: Props) {
         <div className="space-y-4">
           <h1 className="text-3xl font-bold text-white">Votación Completa</h1>
           
-          <div className="bg-gray-800 rounded-lg p-6 border-2" style={{ borderColor: wasImpostor ? "#ef4444" : "#fbbf24" }}>
+          {votedOutPlayer ? <div className="bg-gray-800 rounded-lg p-6 border-2" style={{ borderColor: wasImpostor ? "#ef4444" : "#fbbf24" }}>
             <p className="text-gray-400 text-sm mb-2">Fue eliminado:</p>
             <h2 className="text-4xl font-bold" style={{ color: wasImpostor ? "#ef4444" : "#fbbf24" }}>
               {votedOutPlayer?.username}
@@ -88,7 +88,7 @@ export function VotingResult({ room }: Props) {
             <p className="text-gray-300 text-lg mt-2">
               {wasImpostor ? "🎭 Era Impostor" : "😇 Era Inocente"}
             </p>
-          </div>
+          </div> : <p className="text-gray-300">Empate. Todos siguen en la partida.</p>}
         </div>
 
         <div className="space-y-2">
